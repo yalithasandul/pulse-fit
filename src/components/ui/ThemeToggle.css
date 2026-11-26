@@ -1,0 +1,19 @@
+.theme-toggle {
+  width: 42px; height: 42px; flex: none; display: grid; place-items: center; padding: 0;
+  border-radius: 50%; border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+  background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--cream-100);
+  transition: background 0.3s, transform 0.4s var(--ease), border-color 0.3s;
+}
+.theme-toggle:hover { background: color-mix(in srgb, var(--accent) 30%, transparent); transform: rotate(-12deg) scale(1.06); }
+.theme-toggle svg { width: 20px; height: 20px; overflow: visible; }
+.tt-core { fill: currentColor; transform-origin: 12px 12px; transition: transform 0.6s var(--ease); }
+.tt-bite { transition: transform 0.6s var(--ease); }
+.tt-rays line { stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.tt-rays { transform-origin: 12px 12px; transition: transform 0.6s var(--ease), opacity 0.4s; }
+
+/* dark theme → show moon (bite in, no rays) */
+.theme-toggle:not(.is-light) .tt-core { transform: scale(1.25); }
+.theme-toggle:not(.is-light) .tt-rays { opacity: 0; transform: rotate(-60deg) scale(0.5); }
+/* light theme → show sun (bite moved away, rays out) */
+.theme-toggle.is-light .tt-bite { transform: translate(10px, -10px); }
+.theme-toggle.is-light .tt-rays { opacity: 1; transform: none; }
