@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import TrainerStage from './TrainerStage';
 import { useStore, updateTrainer, buyItem, equip, openChest, giftAvailableToday, setHelmetColor, setAccColor } from './store';
@@ -177,7 +178,7 @@ function BuyModal({ item, wallet, onCancel, onBuy }) {
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   }, [onCancel]);
-  return (
+  return createPortal(
     <div className="sheet-backdrop buy-modal" onClick={onCancel}>
       <div className="buy-card" role="dialog" aria-modal="true" aria-labelledby="buy-title" onClick={(e) => e.stopPropagation()}>
         <span className="item__art buy-card__art"><ItemGlyph item={item} /></span>
@@ -196,7 +197,8 @@ function BuyModal({ item, wallet, onCancel, onBuy }) {
           {enough && <button className="btn" onClick={onBuy} autoFocus>Buy for {item.price}</button>}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -245,7 +247,7 @@ export function ChestModal({ onClose }) {
     setStage('open');
   };
   const again = () => { setPrize(null); setStage('shake'); };
-  return (
+  return createPortal(
     <div className="sheet-backdrop chest-modal" onClick={onClose}>
       <div className="chest-stage" onClick={(e) => e.stopPropagation()}>
         <div className={`chest-wrap ${stage}`} onClick={tap} role="button" tabIndex={0} aria-label="Tap to open the chest"
@@ -268,6 +270,7 @@ export function ChestModal({ onClose }) {
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
