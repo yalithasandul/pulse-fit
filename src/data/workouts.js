@@ -54,8 +54,7 @@ export const exercises = {
   bear: { name: 'Bear hold', cue: 'On hands and toes with knees bent, lift the knees 3 cm off the floor and hold still.' },
 };
 
-/* Muscle group and difficulty (1 easy, 2 medium, 3 hard) for every exercise. Used to make a
-   move easier or harder, and to swap it for a different move that trains the same thing. */
+/* Muscle group and difficulty (1 easy, 2 medium, 3 hard) for every exercise. */
 export const exerciseMeta = {
   kneePushup: ['push', 1], pushup: ['push', 2], widepush: ['push', 2], dip: ['push', 2], pike: ['push', 3],
   calf: ['legs', 1], squat: ['legs', 1], sumo: ['legs', 1], lunge: ['legs', 2], sidelunge: ['legs', 2], wallsit: ['legs', 2], jumpsquat: ['legs', 3],
@@ -66,25 +65,6 @@ export const exerciseMeta = {
   shoulder: ['mobility', 1], catcow: ['mobility', 1], childpose: ['mobility', 1], toetouch: ['mobility', 1], cobra: ['mobility', 1],
   hamstring: ['mobility', 2], hipflexor: ['mobility', 2], thoracic: ['mobility', 2], worldgreatest: ['mobility', 3],
 };
-export const LEVEL_NAME = ['', 'Easy', 'Medium', 'Hard'];
-const sameGroup = (id) => Object.keys(exerciseMeta).filter((x) => x !== id && exerciseMeta[x][0] === exerciseMeta[id]?.[0]);
-const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-/* closest move in the same group that is one step easier (-1) or harder (+1) */
-export function variant(id, dir) {
-  const lv = exerciseMeta[id]?.[1] ?? 2;
-  for (let d = 1; d <= 2; d++) {
-    const opts = sameGroup(id).filter((x) => exerciseMeta[x][1] === lv + dir * d);
-    if (opts.length) return pick(opts);
-  }
-  return null;
-}
-/* a different move for the same muscles, similar difficulty */
-export function swapFor(id, avoid = []) {
-  const lv = exerciseMeta[id]?.[1] ?? 2;
-  const g = sameGroup(id).filter((x) => !avoid.includes(x));
-  const near = g.filter((x) => Math.abs(exerciseMeta[x][1] - lv) <= 1);
-  return pick(near.length ? near : g.length ? g : [id]);
-}
 
 /* Each block: [exerciseId, workSeconds]. Rest is per workout. */
 export const workouts = [

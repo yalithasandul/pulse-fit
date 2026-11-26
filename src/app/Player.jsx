@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { buildSteps, exercises, exerciseMeta, variant, swapFor, LEVEL_NAME } from '../data/workouts';
-import { logWorkout, useStore, allWorkouts, accentFor, saveSession, clearSession, getState, addLog, grantRewards, updateSettings, setTweak, resetTweak } from './store';
+import { buildSteps, exercises } from '../data/workouts';
+import { logWorkout, useStore, allWorkouts, accentFor, saveSession, clearSession, getState, addLog, grantRewards, updateSettings } from './store';
 import { Diamond, ChestModal, ChestIcon } from './Locker';
 import { DEFAULT_BODY, caloriesBurned } from '../data/body';
 import { useTheme } from '../context/ThemeContext';
@@ -57,9 +57,8 @@ function useWakeLock(active) {
 
 export default function Player() {
   const { id } = useParams();
-  const { custom, tweaks } = useStore();
-  const base = allWorkouts(custom).find((w) => w.id === id);
-  const workout = base && tweaks[id] ? { ...base, blocks: tweaks[id], tweaked: true } : base;
+  const { custom } = useStore();
+  const workout = allWorkouts(custom).find((w) => w.id === id);
   if (!workout) {
     return (
       <div className="app-empty">
@@ -257,7 +256,11 @@ function Session({ workout }) {
           <p className="eyebrow">{workout.category} · {workout.level}</p>
           <h1>{workout.name}</h1>
           <p className="muted">{workout.desc}</p>
-          <Customise workout={workout} />
+          <ol className="intro__list">
+            {workout.blocks.map(([eid, secs], i) => (
+              <li key={i}><Link to={`/app/exercises/${eid}`}>{exercises[eid]?.name}</Link><b>{secs}s</b></li>
+            ))}
+          </ol>
           <p className="muted intro__note">
             {workout.rounds > 1 ? `${workout.rounds} rounds · ` : ''}{workout.rest}s rest between moves · tap an exercise to see it demonstrated
           </p>
@@ -398,48 +401,3 @@ function Done({ workout, accent, minutes, workSteps, rewards, sets = {} }) {
   );
 }
 
-/* Make each move easier or harder, swap it for a different move for the same muscles,
-   or change its time. Changes are saved for this workout until reset. */
-function Customise({ workout }) {
-  const blocks = workout.blocks;
-  const save = (next) => setTweak(workout.id, next);
-  const change = (i, fn) => save(blocks.map((b, j) => (j === i ? fn(b) : b)));
-  const used = blocks.map(([id]) => id);
-  const shuffleAll = () => save(blocks.map(([id, secs]) => [swapFor(id, used), secs]));
-  return (
-    <div className="custom">
-      <div className="custom__bar">
-        <b>Exercises</b>
-        <span>
-          <button className="btn btn--ghost btn--sm" onClick={shuffleAll} title="Swap every move for a different one">🔀 New mix</button>
-          {workout.tweaked && <button className="btn btn--ghost btn--sm" onClick={() => resetTweak(workout.id)}>↺ Reset</button>}
-        </span>
-      </div>
-      <ol className="intro__list custom__list">
-        {blocks.map(([eid, secs], i) => {
-          const lv = exerciseMeta[eid]?.[1] || 2;
-          const easier = variant(eid, -1) !== null;
-          const harder = variant(eid, 1) !== null;
-          return (
-            <li key={i} className="cx">
-              <div className="cx__top">
-                <Link to={`/app/exercises/${eid}`}>{exercises[eid]?.name}</Link>
-                <span className={`lvl lvl--${lv}`} title="Difficulty">{LEVEL_NAME[lv]}</span>
-              </div>
-              <div className="cx__tools">
-                <button className="cx__btn" disabled={!easier} onClick={() => change(i, ([id, t]) => [variant(id, -1) || id, t])} aria-label={`Easier than ${exercises[eid]?.name}`}>⬇ Easier</button>
-                <button className="cx__btn" disabled={!harder} onClick={() => change(i, ([id, t]) => [variant(id, 1) || id, t])} aria-label={`Harder than ${exercises[eid]?.name}`}>⬆ Harder</button>
-                <button className="cx__btn" onClick={() => change(i, ([id, t]) => [swapFor(id, used), t])} aria-label={`Swap ${exercises[eid]?.name} for another move`}>🔀</button>
-                <span className="cx__time">
-                  <button className="cx__btn" disabled={secs <= 15} onClick={() => change(i, ([id, t]) => [id, Math.max(15, t - 5)])} aria-label="5 seconds shorter">−</button>
-                  <b>{secs}s</b>
-                  <button className="cx__btn" disabled={secs >= 120} onClick={() => change(i, ([id, t]) => [id, Math.min(120, t + 5)])} aria-label="5 seconds longer">+</button>
-                </span>
-              </div>
-            </li>
-          );
-        })}
-      </ol>
-    </div>
-  );
-}

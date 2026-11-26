@@ -17,7 +17,6 @@ const DEFAULTS = {
   history: [], settings: DEFAULT_SETTINGS,
   favs: { ex: [], wo: [] }, // favourite exercise ids / workout ids
   custom: [], // user-built workouts
-  tweaks: {}, // workoutId -> blocks the user made easier / harder / swapped
   logs: {}, // { exerciseId: [{ at, reps, note }] }
   session: null, // unfinished workout to resume
   wallet: 500, // diamonds (500 starter gift)
@@ -47,7 +46,6 @@ function load() {
       },
       favs: { ex: arr(raw.favs?.ex), wo: arr(raw.favs?.wo) },
       custom: arr(raw.custom).filter((w) => w && Array.isArray(w.blocks) && w.blocks.length),
-      tweaks: raw.tweaks && typeof raw.tweaks === 'object' ? raw.tweaks : {},
       logs: raw.logs && typeof raw.logs === 'object' ? raw.logs : {},
       session: raw.session && raw.session.workoutId ? raw.session : null,
       wallet: (Number.isFinite(raw.wallet) ? Math.max(0, raw.wallet) : 0) + (raw.starter ? 0 : 500), // one-time 500 starter diamonds
@@ -127,10 +125,6 @@ export function saveCustom(w) {
   set({ custom: exists ? state.custom.map((x) => (x.id === clean.id ? clean : x)) : [clean, ...state.custom] });
   return clean.id;
 }
-/* the user's own version of a ready-made workout (moves swapped, made easier/harder, longer/shorter) */
-export function setTweak(workoutId, blocks) { set({ tweaks: { ...state.tweaks, [workoutId]: blocks } }); }
-export function resetTweak(workoutId) { const t = { ...state.tweaks }; delete t[workoutId]; set({ tweaks: t }); }
-
 export function deleteCustom(id) {
   set({ custom: state.custom.filter((x) => x.id !== id), favs: { ...state.favs, wo: state.favs.wo.filter((x) => x !== id) } });
 }

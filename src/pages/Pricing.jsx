@@ -5,7 +5,7 @@ import PageHeader from '../components/ui/PageHeader';
 const plans = [
   {
     name: 'Free', monthly: 0, yearly: 0, cta: 'Start free',
-    perks: ['All 9 workouts · 41 exercises', 'Make any move easier, harder or swap it', 'Workout calendar & history', 'Made for your phone'],
+    perks: ['All 9 workouts · 41 exercises', 'A 3D trainer that demonstrates every move', 'Workout calendar & history', 'Made for your phone'],
   },
   {
     name: 'Pro', monthly: 6, yearly: 48, cta: 'Try Pro', hot: true,
