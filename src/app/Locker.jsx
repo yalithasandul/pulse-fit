@@ -140,9 +140,9 @@ export default function Locker() {
                 {have && (
                   <div className="item__colors" role="group" aria-label={`${item.name} colour`}>
                     {palette.map((c) => (
-                      <button key={c} className={`dot ${col === c ? 'is-active' : ''}`} style={{ '--s': c }} aria-label={`Colour ${c}`} title={c} onClick={() => paint(c)} />
+                      <button key={c} className={`cdot ${col === c ? 'is-active' : ''}`} style={{ '--s': c }} aria-label={`Colour ${c}`} title={c} onClick={() => paint(c)} />
                     ))}
-                    <label className={`dot dot--pick ${palette.includes(col) ? '' : 'is-active'}`} title="Any colour" style={{ '--s': col }}>
+                    <label className={`cdot cdot--pick ${palette.includes(col) ? '' : 'is-active'}`} title="Any colour" style={{ '--s': col }}>
                       <input type="color" value={col} aria-label={`Pick any colour for ${item.name}`} onChange={(e) => paint(e.target.value)} />
                       <span aria-hidden="true">🎨</span>
                     </label>
