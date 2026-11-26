@@ -196,6 +196,8 @@ function Human({ look, mood = 'calm', exercise = 'idle', paused = false, control
   const yawNow = useRef(null);
   // camera framing: the union of every pose seen in this exercise, so the camera settles once and stays still
   const fit = useRef({ ex: null, box: new THREE.Box3() });
+  // foot locking: a foot on the floor stays exactly where it landed; the body moves instead
+  const plant = useRef({ ex: null, off: new THREE.Vector3(), l: null, r: null, home: {} });
 
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
@@ -265,7 +267,9 @@ function Human({ look, mood = 'calm', exercise = 'idle', paused = false, control
     j.waistacc.scale.setScalar(onBack && acc.waist === 'acc-tail' ? 0.0001 : 1); // a tail would prop the hips up
 
     // keep the lowest point of the body exactly on the floor
-    j.root.position.set(p.x, 1, 0);
+    const pl = plant.current;
+    if (pl.ex !== exercise) { pl.ex = exercise; pl.off.set(0, 0, 0); pl.l = null; pl.r = null; pl.home = {}; }
+    j.root.position.set(p.x + pl.off.x, 1, pl.off.z);
     j.root.updateWorldMatrix(true, true);
     // support points: tilt the body until both groups (e.g. hands and knees) rest on the floor together
     const con = target.c && CONTACTS[target.c];
@@ -299,6 +303,84 @@ function Human({ look, mood = 'calm', exercise = 'idle', paused = false, control
       if (partner) fit.current.box.union(gbox.translate(vb.set(partner[0], 0, partner[1])));
     }
     j.root.position.y = 1 - box.min.y / b.scale + Math.max(p.lift, 0);
+
+    // pin planted feet: if a foot was on the floor last frame and still is, cancel any sliding
+    if (freeze == null) {
+      j.root.updateWorldMatrix(true, true);
+      const groundY = j.root.parent.getWorldPosition(vc).y; // floor height under this trainer
+      const foot = (s) => {
+        j[s + 'heel'].getWorldPosition(va); j[s + 'toe'].getWorldPosition(vb);
+        const y = Math.min(va.y, vb.y);
+        return { x: (va.x + vb.x) / 2, z: (va.z + vb.z) / 2, down: y - groundY < (pl[s] ? 0.1 : 0.07) }; // hysteresis: no flicker
+      };
+      const now = { l: foot('l'), r: foot('r') };
+      let dx = 0, dz = 0, n = 0;
+      for (const s of ['l', 'r']) {
+        if (now[s].down && pl[s]) { dx += pl[s].x - now[s].x; dz += pl[s].z - now[s].z; n++; }
+      }
+      if (n) {
+        dx /= n; dz /= n;
+        j.root.position.x += dx / b.scale; j.root.position.z += dz / b.scale;
+        pl.off.x += dx / b.scale; pl.off.z += dz / b.scale;
+      }
+      // each planted leg then bends itself (hip flex + spread) so its foot lands exactly on its pinned spot
+      const footY = (s) => { j[s + 'heel'].getWorldPosition(va); j[s + 'toe'].getWorldPosition(vb); return Math.min(va.y, vb.y); };
+      const yBefore = { l: footY('l'), r: footY('r') };
+      let liftSum = 0, liftN = 0;
+      for (const s of ['l', 'r']) {
+        const lock = pl[s];
+        if (!lock || !now[s].down) continue;
+        const hip = j[s + 'h'];
+        const sg = s === 'l' ? 1 : -1;
+        const F0 = p[s + 'h0'], A0 = p[s + 'h1'];
+        const setLeg = (F, A) => {
+          hip.rotation.set(d2r(-F), 0, d2r(sg * A), 'ZXY');
+          j[s + 'a'].rotation.set(d2r(ank(F, p[s + 'k'])), 0, 0);
+          hip.updateWorldMatrix(false, true);
+        };
+        const err = () => {
+          j[s + 'heel'].getWorldPosition(va); j[s + 'toe'].getWorldPosition(vb);
+          return [lock.x - (va.x + vb.x) / 2, lock.z - (va.z + vb.z) / 2];
+        };
+        let F = F0, A = A0;
+        for (let it = 0; it < 4; it++) {
+          setLeg(F, A);
+          const e = err();
+          if (Math.hypot(e[0], e[1]) < 0.001) break;
+          setLeg(F + 1, A); const ef = err();
+          setLeg(F, A + 1); const ea = err();
+          const a11 = ef[0] - e[0], a21 = ef[1] - e[1], a12 = ea[0] - e[0], a22 = ea[1] - e[1];
+          const det = a11 * a22 - a12 * a21;
+          if (Math.abs(det) < 1e-9) break;
+          const x = (-e[0] * a22 + e[1] * a12) / det; // degrees of hip flex
+          const y = (-a11 * e[1] + a21 * e[0]) / det; // degrees of hip spread
+          F = THREE.MathUtils.clamp(F + THREE.MathUtils.clamp(x, -10, 10), F0 - 30, F0 + 30);
+          A = THREE.MathUtils.clamp(A + THREE.MathUtils.clamp(y, -10, 10), A0 - 30, A0 + 30);
+        }
+        setLeg(F, A);
+        liftSum += footY(s) - yBefore[s]; liftN++;
+      }
+      // keep the soles on the floor after the legs adjusted
+      if (liftN) { j.root.position.y -= liftSum / liftN / b.scale; j.root.updateWorldMatrix(false, true); }
+      for (const s of ['l', 'r']) {
+        if (!now[s].down) { pl[s] = null; continue; }
+        // a foot's home is where it stands with the leg straight under the body
+        if (pl[s] && !pl.home[s] && Math.abs(p[s + 'h0']) < 15 && p[s + 'k'] < 20) pl.home[s] = pl[s];
+        if (pl[s] && n) continue; // still planted: keep the pin
+        // just landed: back near its starting spot? snap to it exactly, so steps never drift
+        const land = { x: now[s].x + dx, z: now[s].z + dz };
+        const h = pl.home[s];
+        const o = s === 'l' ? 'r' : 'l';
+        const ho = pl.home[o];
+        // stepping back in beside the planted foot: land at the usual stance width next to it
+        const beside = h && ho && pl[o] ? { x: pl[o].x + h.x - ho.x, z: pl[o].z + h.z - ho.z } : null;
+        if (h && Math.hypot(h.x - land.x, h.z - land.z) < 0.3) pl[s] = h; // back home: exactly its original spot
+        else if (beside && Math.hypot(beside.x - land.x, beside.z - land.z) < 0.25) pl[s] = beside;
+        else pl[s] = land;
+      }
+      // with no foot on the floor (jumps), drift gently back to centre so the body never wanders off
+      if (!now.l.down && !now.r.down) pl.off.multiplyScalar(0.97);
+    }
 
     // props: a bench under the hands (dips) and a wall behind the back (wall sit)
     j.root.updateWorldMatrix(true, true);

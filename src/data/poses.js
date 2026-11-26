@@ -47,6 +47,7 @@ const HANDS_HEAD = { ls: [150, 48], rs: [150, 48], le: 125, re: 125 };
 const SQUAT_LOW = { lh: [105, 12], rh: [105, 12], lk: 112, rk: 112, spine: 38, neck: -18, ls: [122, 8], rs: [122, 8], le: 0, re: 0 };
 
 const LUNGE = { c: 'lunge-l', lh: [88, 4], lk: 96, rh: [-22, 4], rk: 98, ls: [-10, 22], rs: [-10, 22], le: 40, re: 40 };
+const STEP_UP = { lh: [8, 4], lk: 10, rh: [-12, 4], rk: 75, ls: [-5, 14], rs: [-5, 14], le: 25, re: 25 };
 const HIGH_KNEE = { lh: [90, 3], lk: 95, rh: [-6, 3], rk: 18, ls: [-35, 8], le: 85, rs: [55, 8], re: 85, lift: 0.05 };
 const BUTT_KICK = { lh: [8, 3], lk: 125, rh: [0, 3], rk: 8, ls: [-30, 8], le: 85, rs: [45, 8], re: 85, lift: 0.04 };
 const CLIMB = { ...PUSH_UP, neck: -5, lh: [128, 4], lk: 125 };
@@ -71,7 +72,8 @@ export const animations = {
     { ...PUSH_UP, c: 'hands-knees', pitch: 50, ls: [62, 10], rs: [62, 10], lk: 125, rk: 125 },
     { ...PUSH_DOWN, c: 'hands-knees', pitch: 74, lk: 115, rk: 115 },
   ]),
-  lunge: anim(90, 4.4, [{}, LUNGE, {}, mirror(LUNGE)]),
+  // the stepping foot lifts on the way back and forward, so it never slides along the floor
+  lunge: anim(90, 5.6, [{}, STEP_UP, LUNGE, STEP_UP, {}, mirror(STEP_UP), mirror(LUNGE), mirror(STEP_UP)]),
   glute: anim(90, 2.6, [
     { ...SUPINE, c: 'back-feet', lh: [50, 8], rh: [50, 8], lk: 100, rk: 100 },
     { ...SUPINE, c: 'back-feet', pitch: -118, lh: [4, 8], rh: [4, 8], lk: 100, rk: 100 },
