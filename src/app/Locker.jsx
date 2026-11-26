@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import TrainerStage from './TrainerStage';
 import { useStore, updateTrainer, buyItem, equip, openChest, giftAvailableToday, setHelmetColor, setAccColor } from './store';
@@ -39,9 +39,15 @@ export default function Locker() {
     if (item.color && !item.slot) return t.hairColor === item.color;
     return t.acc[item.slot] === item.id;
   };
+  const [buying, setBuying] = useState(null); // item waiting for the player to confirm the purchase
   const act = (item) => {
     if (owned.includes(item.id)) { equip(item.id); return; }
-    if (buyItem(item.id)) { equip(item.id); setFlash(`${item.name} unlocked!`); setTimeout(() => setFlash(''), 1800); }
+    setBuying(item); // never buy without asking
+  };
+  const confirmBuy = () => {
+    const item = buying;
+    setBuying(null);
+    if (item && buyItem(item.id)) { equip(item.id); setFlash(`${item.name} unlocked!`); setTimeout(() => setFlash(''), 1800); }
   };
 
   const list = tab === 'helmet' ? helmets : accessories.filter((a) => slot === 'all' || a.slot === slot);
@@ -124,7 +130,7 @@ export default function Locker() {
             const palette = (item.helmet ? helmetNeon.colors : ACC_COLORS).slice(0, 6); // + the colour picker = one row
             return (
               <div key={item.id} className={`item ${on ? 'is-on' : ''} ${have ? '' : 'is-locked'} item--${item.rarity || 'common'}`} style={{ '--d': `${i * 0.03}s` }}>
-                <button className="item__main" onClick={() => act(item)} disabled={!have && wallet < item.price}>
+                <button className="item__main" onClick={() => act(item)}>
                   <span className="item__art" style={{ '--ic': col }}>
                     <ItemGlyph item={item} />
                     <span className="item__tint" style={{ background: col }} aria-hidden="true" />
@@ -158,6 +164,38 @@ export default function Locker() {
 
       {flash && <div className="toast" role="status">{flash}</div>}
       {opening && <ChestModal onClose={() => setOpening(false)} />}
+      {buying && <BuyModal item={buying} wallet={wallet} onCancel={() => setBuying(null)} onBuy={confirmBuy} />}
+    </div>
+  );
+}
+
+/* Asks before spending diamonds, and shows the balance before and after. */
+function BuyModal({ item, wallet, onCancel, onBuy }) {
+  const enough = wallet >= item.price;
+  useEffect(() => {
+    const k = (e) => { if (e.key === 'Escape') onCancel(); };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [onCancel]);
+  return (
+    <div className="sheet-backdrop buy-modal" onClick={onCancel}>
+      <div className="buy-card" role="dialog" aria-modal="true" aria-labelledby="buy-title" onClick={(e) => e.stopPropagation()}>
+        <span className="item__art buy-card__art"><ItemGlyph item={item} /></span>
+        <span className={`buy-card__rarity item--${item.rarity || 'common'}`}>{item.rarity || 'common'}</span>
+        <h3 id="buy-title">{enough ? `Buy ${item.name}?` : 'Not enough diamonds'}</h3>
+        <dl className="buy-card__sum">
+          <div><dt>Price</dt><dd><Diamond /> {item.price}</dd></div>
+          <div><dt>Your balance</dt><dd><Diamond /> {wallet}</dd></div>
+          {enough
+            ? <div className="is-after"><dt>After buying</dt><dd><Diamond /> {wallet - item.price}</dd></div>
+            : <div className="is-short"><dt>You need</dt><dd><Diamond /> {item.price - wallet} more</dd></div>}
+        </dl>
+        {!enough && <p className="muted buy-card__tip">Finish workouts and open chests to earn diamonds.</p>}
+        <div className="confirm-row">
+          <button className="btn btn--ghost" onClick={onCancel}>{enough ? 'Cancel' : 'OK'}</button>
+          {enough && <button className="btn" onClick={onBuy} autoFocus>Buy for {item.price}</button>}
+        </div>
+      </div>
     </div>
   );
 }
